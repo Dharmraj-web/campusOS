@@ -22,3 +22,5 @@ app:
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
     cookie-name: campusos_token
     cookie-secure: ${COOKIE_SECURE:false}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:https://campus-os-tawny.vercel.app}
