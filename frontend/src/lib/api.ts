@@ -33,6 +33,10 @@ function formatErrorMessage(body: ApiErrorBody | null, fallbackStatus: number): 
 }
 
 export async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
+  const normalizedPath = url.startsWith('/') ? url : `/${url}`
+  const requestUrl = `${baseUrl}${normalizedPath}`
+
   const headers = new Headers(options.headers)
 
   if (
@@ -45,7 +49,7 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
 
   let response: Response
   try {
-    response = await fetch(url, {
+    response = await fetch(requestUrl, {
       ...options,
       credentials: 'include',
       headers,
