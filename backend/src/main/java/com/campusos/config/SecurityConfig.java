@@ -40,6 +40,7 @@ public class SecurityConfig {
 
     private static final String DEFAULT_VERCEL_ORIGIN = "https://campus-os-tawny.vercel.app";
     private static final String LOCAL_DEV_ORIGIN = "http://localhost:5173";
+    private static final String VERCEL_PREVIEW_PATTERN = "https://*.vercel.app";
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ObjectMapper objectMapper;
@@ -115,20 +116,21 @@ public class SecurityConfig {
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
-        Set<String> origins = new LinkedHashSet<>();
+        Set<String> originPatterns = new LinkedHashSet<>();
+        originPatterns.add(DEFAULT_VERCEL_ORIGIN);
+        originPatterns.add(LOCAL_DEV_ORIGIN);
+        originPatterns.add(VERCEL_PREVIEW_PATTERN);
         if (corsAllowedOrigins != null && !corsAllowedOrigins.isBlank()) {
             for (String origin : corsAllowedOrigins.split(",")) {
                 String trimmed = origin.trim().replaceAll("/+$", "");
                 if (!trimmed.isEmpty()) {
-                    origins.add(trimmed);
+                    originPatterns.add(trimmed);
                 }
             }
         }
-        origins.add(DEFAULT_VERCEL_ORIGIN);
-        origins.add(LOCAL_DEV_ORIGIN);
 
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(new ArrayList<>(origins));
+        configuration.setAllowedOriginPatterns(new ArrayList<>(originPatterns));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);
