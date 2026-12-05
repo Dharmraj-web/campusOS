@@ -15,12 +15,29 @@ export class ApiError extends Error {
   }
 }
 
+function fallbackMessageForStatus(status: number): string {
+  if (status === 401) {
+    return 'Unauthorized (HTTP 401): Authentication is required. Please sign in.'
+  }
+  if (status === 403) {
+    return 'Forbidden (HTTP 403): You do not have permission to perform this action.'
+  }
+  if (status === 404) {
+    return 'Not Found (HTTP 404): The requested API endpoint could not be found.'
+  }
+  if (status >= 500) {
+    return `Server error (HTTP ${status}): The backend failed to process the request.`
+  }
+  return `Request failed with HTTP ${status}`
+}
+
 function formatErrorMessage(body: ApiErrorBody | null, fallbackStatus: number): string {
   if (!body) {
-    return `Request failed with HTTP ${fallbackStatus}`
+    return fallbackMessageForStatus(fallbackStatus)
   }
 
-  const baseMessage = body.message?.trim() || body.error?.trim() || `Request failed with HTTP ${fallbackStatus}`
+  const baseMessage =
+    body.message?.trim() || body.error?.trim() || fallbackMessageForStatus(fallbackStatus)
 
   if (body.fieldErrors && Object.keys(body.fieldErrors).length > 0) {
     const details = Object.entries(body.fieldErrors)
@@ -33,8 +50,12 @@ function formatErrorMessage(body: ApiErrorBody | null, fallbackStatus: number): 
 }
 
 export async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
+  const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
   const normalizedPath = url.startsWith('/') ? url : `/${url}`
+  const baseUrl =
+    rawBaseUrl.endsWith('/api/v1') && normalizedPath.startsWith('/api/v1/')
+      ? rawBaseUrl.slice(0, -'/api/v1'.length)
+      : rawBaseUrl
   const requestUrl = `${baseUrl}${normalizedPath}`
 
   const headers = new Headers(options.headers)
@@ -56,19 +77,22 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
     })
   } catch {
     throw new ApiError(
-      'Unable to reach the server. Please verify the backend is running and try again.',
+      'Unable to reach the server (network or CORS failure). Please verify the backend is running and try again.',
       0,
     )
   }
 
   const rawText = await response.text()
   let parsedBody: unknown = null
+  let isValidJson = !rawText
 
   if (rawText) {
     try {
       parsedBody = JSON.parse(rawText)
+      isValidJson = true
     } catch {
       parsedBody = null
+      isValidJson = false
     }
   }
 
@@ -80,6 +104,13 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
 
   if (response.status === 204 || !rawText) {
     return undefined as T
+  }
+
+  if (!isValidJson) {
+    throw new ApiError(
+      'Received an invalid non-JSON response from the server. Verify VITE_API_BASE_URL points to the backend API.',
+      response.status,
+    )
   }
 
   return parsedBody as T

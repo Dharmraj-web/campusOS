@@ -12,15 +12,18 @@ public class CookieUtil {
 
     private final String cookieName;
     private final boolean cookieSecure;
+    private final String cookieSameSite;
     private final long expirationSeconds;
 
     public CookieUtil(
             @Value("${app.jwt.cookie-name}") String cookieName,
             @Value("${app.jwt.cookie-secure}") boolean cookieSecure,
+            @Value("${app.jwt.cookie-same-site:}") String cookieSameSite,
             @Value("${app.jwt.expiration-ms}") long expirationMs
     ) {
         this.cookieName = cookieName;
         this.cookieSecure = cookieSecure;
+        this.cookieSameSite = resolveSameSite(cookieSecure, cookieSameSite);
         this.expirationSeconds = Math.max(0L, expirationMs / 1000L);
     }
 
@@ -40,9 +43,16 @@ public class CookieUtil {
         return ResponseCookie.from(cookieName, value)
                 .httpOnly(true)
                 .secure(cookieSecure)
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .path("/")
                 .maxAge(maxAgeSeconds)
                 .build();
+    }
+
+    private static String resolveSameSite(boolean cookieSecure, String configuredSameSite) {
+        if (configuredSameSite != null && !configuredSameSite.isBlank()) {
+            return configuredSameSite.trim();
+        }
+        return cookieSecure ? "None" : "Lax";
     }
 }

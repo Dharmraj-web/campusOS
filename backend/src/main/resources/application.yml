@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 spring:
   application:
@@ -22,5 +22,6 @@ app:
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
     cookie-name: campusos_token
     cookie-secure: ${COOKIE_SECURE:false}
+    cookie-same-site: ${COOKIE_SAME_SITE:}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:https://campus-os-tawny.vercel.app}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:https://campus-os-tawny.vercel.app,http://localhost:5173}

@@ -12,12 +12,14 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SecurityConfigTest {
 
     @Test
-    void corsConfigurationSource_shouldAllowVercelLocalhostAndPreviewPatternsWithCredentials() {
+    void corsConfigurationSource_shouldAllowExactVercelAndLocalhostWithCredentials() {
         SecurityConfig config = new SecurityConfig(null, null, "https://campus-os-tawny.vercel.app");
         CorsConfigurationSource source = config.corsConfigurationSource();
 
@@ -26,15 +28,17 @@ class SecurityConfigTest {
 
         assertNotNull(cors);
         assertEquals(
-                List.of("https://campus-os-tawny.vercel.app", "http://localhost:5173", "https://*.vercel.app"),
-                cors.getAllowedOriginPatterns()
+                List.of("https://campus-os-tawny.vercel.app", "http://localhost:5173"),
+                cors.getAllowedOrigins()
         );
+        assertNull(cors.getAllowedOriginPatterns());
         assertEquals(
                 List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"),
                 cors.getAllowedMethods()
         );
         assertEquals(List.of("*"), cors.getAllowedHeaders());
         assertEquals(Boolean.TRUE, cors.getAllowCredentials());
+        assertEquals(3600L, cors.getMaxAge());
     }
 
     @Test
@@ -69,11 +73,19 @@ class SecurityConfigTest {
         CorsConfiguration cors = source.getCorsConfiguration(new MockHttpServletRequest("GET", "/api/v1/departments"));
 
         assertNotNull(cors);
-        assertTrue(cors.getAllowedOriginPatterns().containsAll(List.of(
+        assertTrue(cors.getAllowedOrigins().containsAll(List.of(
+                "https://custom.example.com",
                 "https://campus-os-tawny.vercel.app",
-                "http://localhost:5173",
-                "https://*.vercel.app",
-                "https://custom.example.com"
+                "http://localhost:5173"
         )));
+    }
+
+    @Test
+    void corsConfigurationSource_shouldRejectWildcardAndInvalidOrigins() {
+        SecurityConfig wildcardConfig = new SecurityConfig(null, null, "https://*.vercel.app");
+        assertThrows(IllegalArgumentException.class, wildcardConfig::corsConfigurationSource);
+
+        SecurityConfig invalidSchemeConfig = new SecurityConfig(null, null, "campus-os-tawny.vercel.app");
+        assertThrows(IllegalArgumentException.class, invalidSchemeConfig::corsConfigurationSource);
     }
 }
